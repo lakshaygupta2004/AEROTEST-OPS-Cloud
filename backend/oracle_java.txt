@@ -1,0 +1,21 @@
+﻿    private final Map<String,Object> savedValues=new HashMap<>();
+    private String lastCapture;
+    void reviewed(String css,String spec,String slot,boolean evidence) {
+        if (evidence) {
+            try {
+                Assert.assertNotNull(lastCapture,"Enable per-step evidence");
+                byte[] bytes=Files.readAllBytes(Path.of(lastCapture));
+                Assert.assertTrue(bytes.length>24 && bytes[0]==(byte)137 && bytes[1]==80 && bytes[2]==78 && bytes[3]==71,"Invalid screenshot");
+                System.out.println("AERO {\"test\":\""+current+"\",\"step\":"+step+",\"operation\":\"assert_ui\",\"evidence_verified\":true}");
+                return;
+            } catch(java.io.IOException e) { throw new AssertionError("Screenshot missing"); }
+        }
+        new org.openqa.selenium.support.ui.WebDriverWait(driver, Duration.ofSeconds(Long.getLong("seconds",5L))).until(d -> {
+            Assert.assertTrue(approvedDocument(),"Outside approved document");
+            Map<?,?> row=(Map<?,?>)driver.executeScript(ORACLE_SCRIPT,css,spec,savedValues);
+            matchCount=((Number)row.get("count")).intValue();
+            if (!Boolean.TRUE.equals(row.get("ok"))) return false;
+            if(slot!=null) savedValues.put(slot,row.get("capture"));
+            return true;
+        });
+    }

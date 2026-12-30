@@ -1,0 +1,172 @@
+import java.nio.file.*;
+import java.util.*;
+import java.time.Duration;
+import org.openqa.selenium.*;
+import org.openqa.selenium.chrome.*;
+import org.testng.Assert;
+import org.testng.annotations.Test;
+
+public class ScenarioTest {
+    private static final Set<String> documents = OWNER_DOCUMENTS;
+    boolean approvedDocument() {
+        return documents.isEmpty() || documents.contains(driver.executeScript("return document.URL"));
+    }
+    ChromeDriver driver;
+    int step;
+    String current, selector, observed;
+    Integer matchCount;
+    int trial;
+    boolean timeout;
+    void assertText(String css, String expected) {
+        Assert.assertTrue(approvedDocument(),"Unapproved document");
+        long seconds=Long.getLong("seconds",5L);
+        driver.manage().timeouts().implicitlyWait(Duration.ZERO);
+        try {
+            new org.openqa.selenium.support.ui.WebDriverWait(driver, Duration.ofSeconds(seconds)).until(d -> {
+                List<WebElement> matches=driver.findElements(By.cssSelector(css));
+                matchCount=matches.size();
+                observed=null;
+                if (matchCount!=1) return false;
+                WebElement node=matches.get(0);
+                String text=node.getText();
+                if (!PRIVATE_SCOPE && text.matches("[A-Za-z0-9 .,!?()_-]{0,160}") &&
+                    !text.matches("(?i).*(password|passcode|secret|bearer|token|session|authorization|cookie|api.?key|[a-z0-9_-]{24,}|([0-9][ -]?){10}).*") &&
+                    Boolean.TRUE.equals(driver.executeScript("return !arguments[0].matches('input,textarea,select,[contenteditable]') && !arguments[0].querySelector('input,textarea,select,[contenteditable]')",node)))
+                    observed=text;
+                return text.equals(expected);
+            });
+        } catch(org.openqa.selenium.TimeoutException ex) {
+            timeout=true;
+            throw new AssertionError("Text assertion timed out");
+        } finally {
+            driver.manage().timeouts().implicitlyWait(Duration.ofSeconds(seconds));
+        }
+    }
+    void resetSample(String css) {
+        selector=css;
+        observed=null;
+        matchCount=null;
+        timeout=false;
+    }
+    String sample() {
+        Map<String,Object> sample=new HashMap<>();
+        if(!PRIVATE_SCOPE) {
+            if(matchCount!=null) sample.put("count",matchCount);
+            if(observed!=null) sample.put("observed",observed);
+        }
+        sample.put("timed_out",timeout);
+        return new org.openqa.selenium.json.Json().toJson(sample).replace("\n","").replace("\r","");
+    }
+    void handshake(String name,String value) {
+        if (!Boolean.getBoolean("studio")) return;
+        try {
+            Path marker=Path.of(name), tmp=Path.of(name+".part");
+            Files.writeString(tmp,value);
+            Files.move(tmp,marker,StandardCopyOption.ATOMIC_MOVE);
+            long until=System.nanoTime()+Duration.ofSeconds(name.equals(".driver") ? 18 : 100).toNanos();
+            while(Files.exists(marker)){
+                if(System.nanoTime()>until) throw new IllegalStateException("Studio timeout");
+                Thread.sleep(40);
+            }
+        } catch(Exception e){ throw new IllegalStateException("Studio unavailable",e); }
+    }
+    void capture(boolean failed) {
+        String mode=REVIEWED_CAPTURE_MODE;
+        if ("off".equals(mode) || (!failed && !"steps".equals(mode))) return;
+        String name=current+"_"+step+"_"+System.nanoTime()+".png";
+        try {
+            if (!approvedDocument()) return;
+            Object mask=driver.executeScript("const s=document.createElement('style');s.textContent='input,textarea,iframe,[contenteditable]{visibility:hidden!important}';document.head.append(s);return s");
+            try {
+                if (!Boolean.TRUE.equals(driver.executeScript("return Array.from(document.querySelectorAll('input,textarea,iframe,[contenteditable]')).every(e=>getComputedStyle(e).visibility==='hidden')"))) return;
+                Files.write(Paths.get(name),driver.getScreenshotAs(OutputType.BYTES));
+                System.out.println("AERO {" + (failed ? "\"failure_capture\":true,\"retry\":"+trial+"," : "") + "\"frame\":\""+name+"\",\"test\":\""+current+"\",\"step\":"+step+",\"at\":"+System.currentTimeMillis()/1000.0+"}");
+            } finally { driver.executeScript("arguments[0].remove()",mask); }
+        } catch(Exception e) { System.out.println("AERO {\"capture\":\"unavailable\"}"); }
+    }
+    void openPopup(String selector) {
+        Set<String> previous = driver.getWindowHandles();
+        element(selector).click();
+        String handle = new org.openqa.selenium.support.ui.WebDriverWait(driver, Duration.ofSeconds(Long.getLong("seconds",5L))).until(d -> {
+            Set<String> opened = new HashSet<>(d.getWindowHandles());
+            opened.removeAll(previous);
+            return opened.size() == 1 ? opened.iterator().next() : null;
+        });
+        driver.switchTo().window(handle);
+    }
+    void assertFrame(String selector, String expected) {
+        driver.switchTo().frame(element(selector));
+        try { assertText("body", expected); }
+        finally { driver.switchTo().defaultContent(); }
+    }
+    WebElement element(String selector) {
+        Assert.assertTrue(approvedDocument(),"Unapproved document");
+        return driver.findElement(By.cssSelector(selector));
+    }
+    void run(String id, Runnable actions) throws Exception {
+        if (!Arrays.asList(System.getProperty("selected",id).split(",")).contains(id)) throw new IllegalStateException("Unselected case");
+        if (REVIEWED_SKIPS.contains(id)) {
+            System.out.println("AERO {\"test\":\""+id+"\",\"status\":\"skipped\",\"reason\":\"reviewed_browser_applicability\",\"at\":"+System.currentTimeMillis()/1000.0+",\"duration\":0,\"retry\":0}");
+            throw new org.testng.SkipException("Outside reviewed Chromium applicability");
+        }
+        int retries=Integer.getInteger("retries",0);
+        for(int attempt=0; ; attempt++) {
+            try {
+                runAttempt(id, actions,attempt);
+                return;
+            } catch (AssertionError | WebDriverException e) {
+                if(attempt>=retries) {
+                    if (e instanceof AssertionError) throw e;
+                    throw new AssertionError(e.getClass().getSimpleName(), e);
+                }
+            }
+        }
+    }
+    void runAttempt(String id,Runnable actions,int attempt) throws Exception {
+        if (!Boolean.getBoolean("studio")) throw new IllegalStateException("Governed Studio network guard required");
+        ChromeOptions options = new ChromeOptions();
+        options.addArguments("--disable-background-networking", "--force-webrtc-ip-handling-policy=disable_non_proxied_udp");
+        if (!System.getProperty("os.name", "").toLowerCase(java.util.Locale.ROOT).contains("win")) {
+            options.addArguments("--disable-dev-shm-usage");
+        }
+        String chromeBin = System.getenv("CHROME_BIN");
+        if (chromeBin == null || chromeBin.isBlank()) chromeBin = System.getenv("AEROTEST_CHROME_BINARY");
+        if (chromeBin != null && !chromeBin.isBlank()) options.setBinary(chromeBin);
+        if (!documents.isEmpty()) options.addArguments("--proxy-server=http://relay.invalid:1", "--proxy-bypass-list=<-loopback>", "--host-resolver-rules=MAP * ~NOTFOUND");
+        if (Boolean.parseBoolean(System.getProperty("headless","true"))) options.addArguments("--headless=new");
+        driver = new ChromeDriver(options);
+        current=id;
+        trial=attempt;
+        resetSample(null);
+        step=0;
+        long start=System.currentTimeMillis();
+        String status=null;
+        try {
+            driver.manage().timeouts().implicitlyWait(Duration.ofSeconds(Long.getLong("seconds",5L)));
+            driver.executeCdpCommand("Emulation.setDeviceMetricsOverride",Map.of(
+                "width",Integer.getInteger("width",1280),"height",Integer.getInteger("height",720),
+                "deviceScaleFactor",1,"mobile",false));
+            Map<?,?> chrome=(Map<?,?>)driver.getCapabilities().getCapability("goog:chromeOptions");
+            String address=chrome.get("debuggerAddress").toString();
+            handshake(".driver",address.substring(address.lastIndexOf(':')+1));
+            driver.get(TARGET_URL);
+            actions.run();
+            status="passed";
+        } catch (AssertionError | WebDriverException e) {
+            status="failed";
+            timeout |= e instanceof org.openqa.selenium.TimeoutException || e instanceof org.openqa.selenium.NoSuchElementException;
+            if(!PRIVATE_SCOPE && matchCount==null && selector!=null) {
+                try {
+                    driver.manage().timeouts().implicitlyWait(Duration.ZERO);
+                    if(approvedDocument()) matchCount=driver.findElements(By.cssSelector(selector)).size();
+                } catch(WebDriverException ignored) {}
+            }
+            throw e;
+        } finally {
+            capture("failed".equals(status));
+            if (status != null) System.out.println("AERO {" + ("failed".equals(status) ? "\"sample\":"+sample()+"," : "") + "\"test\":\""+id+"\",\"step\":"+step+",\"status\":\""+status+"\",\"retry\":"+attempt+",\"final\":"+(status.equals("passed") || attempt>=Integer.getInteger("retries",0))+",\"at\":"+System.currentTimeMillis()/1000.0+",\"duration\":"+(System.currentTimeMillis()-start)/1000.0+"}");
+            driver.quit();
+        }
+    }
+TEST_METHODS
+}

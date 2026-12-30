@@ -1,0 +1,231 @@
+name: AEROTEST OPS CI — Security, Multi-Engine Regression & Docker Smoke
+
+on:
+  push:
+    branches: [main, "deploy/**"]
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  secret-scan-and-security:
+    name: 1. Secret Scan & Dependency Hygiene
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Run repository & Git-history secret scanner
+        run: python scripts/secret_scan.py --history
+      - name: Verify zero Node.js / bundler / secret files tracked
+        run: |
+          test ! -f .env
+          test ! -f package.json
+          test ! -f data/aerotest_ops.db
+          echo "Policy checks passed."
+
+  python-regression:
+    name: 2. Python Backend & Cloud Auth Regression
+    runs-on: ubuntu-latest
+    needs: [secret-scan-and-security]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+      - name: Install Python dependencies, Playwright Chromium, Java adapters & Allure
+        run: |
+          pip install --upgrade pip
+          pip install -r requirements.txt
+          playwright install --with-deps chromium
+          python install_logging.py
+          mvn -B -ntp -f backend/pom.xml compile dependency:copy-dependencies
+          curl -fsSL "https://repo.maven.apache.org/maven2/io/qameta/allure/allure-commandline/2.32.0/allure-commandline-2.32.0.zip" -o /tmp/allure.zip
+          unzip -q /tmp/allure.zip -d data/tools
+          chmod +x data/tools/allure-2.32.0/bin/allure
+          python -c "import zipfile; from pathlib import Path; s=Path('mobile_companion_android'); d=Path('data/companion/AEROTEST-Companion-Android-Source.zip'); d.parent.mkdir(parents=True, exist_ok=True); z=zipfile.ZipFile(d,'w',zipfile.ZIP_DEFLATED); [z.write(p, f'mobile_companion_android/{p.relative_to(s).as_posix()}') for p in sorted(s.rglob('*')) if p.is_file()]; z.close()"
+      - name: Run Cloud & Core Python Regression Suite
+        env:
+          AEROTEST_LOG_LEVEL: ERROR
+          AEROTEST_ALLURE_BIN: ${{ github.workspace }}/data/tools/allure-2.32.0/bin/allure
+        run: |
+          mkdir -p ci-reports
+          python -m pytest -q --junitxml=ci-reports/python-regression.xml \
+            tests/test_cloud_deployment.py \
+            tests/test_direct_url_workflow.py \
+            tests/test_agent03_and_real_sites.py \
+            tests/test_assertion_contract.py \
+            tests/test_literal_bindings.py \
+            tests/test_mobile_companion_offline.py \
+            tests/test_mobile_qr_pairing.py \
+            tests/test_web_policy.py \
+            tests/test_website_registry.py \
+            tests/test_audit_boundaries.py \
+            tests/test_jira_governance.py \
+            tests/test_frontend_server.py
+      - name: Upload sanitized Python regression report
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: python-regression-junit
+          path: ci-reports/python-regression.xml
+          retention-days: 14
+
+  browser-and-frontend:
+    name: 3. Browser Automation & Frontend UI Verification
+    runs-on: ubuntu-latest
+    needs: [secret-scan-and-security]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+      - name: Install dependencies & Chromium
+        run: |
+          pip install -r requirements.txt
+          playwright install --with-deps chromium
+      - name: Boot local Flask app & run Playwright UI smoke across 3 viewports
+        run: |
+          mkdir -p ci-reports
+          AEROTEST_RUNTIME_PROFILE=cloud \
+          AEROTEST_DEPLOYMENT_MODE=protected_cloud \
+          AEROTEST_COOKIE_SECURE=false \
+          AEROTEST_SESSION_SECRET="ci-ephemeral-browser-verification-secret-32" \
+          AEROTEST_OWNER_USERNAME=ci_owner \
+          AEROTEST_OWNER_PASSWORD="CiTestOwnerPassword!2026" \
+          AEROTEST_SQLITE_PATH=/tmp/ci-ui.db \
+          AEROTEST_ARTIFACTS_DIR=/tmp/ci-ui-artifacts \
+          PORT=10001 \
+          python app.py > ci-reports/server.log 2>&1 &
+          SERVER_PID=$!
+          for i in $(seq 1 30); do
+            if curl -fsS http://127.0.0.1:10001/api/health >/dev/null; then break; fi
+            sleep 1
+          done
+          python scripts/verify_deployment.py \
+            --url http://127.0.0.1:10001 \
+            --user ci_owner \
+            --password "CiTestOwnerPassword!2026" \
+            --out ci-reports/ui-cloud-verify.json
+          python - <<'PY'
+          from playwright.sync_api import sync_playwright
+          with sync_playwright() as pw:
+              b = pw.chromium.launch(headless=True)
+              for label, vp in [("desktop", (1440, 900)), ("tablet", (768, 1024)), ("mobile", (390, 844))]:
+                  ctx = b.new_context(viewport={"width": vp[0], "height": vp[1]})
+                  page = ctx.new_page()
+                  errors = []
+                  page.on("pageerror", lambda e: errors.append(str(e)))
+                  page.goto("http://127.0.0.1:10001/showcase", wait_until="domcontentloaded")
+                  assert "AEROTEST OPS" in page.title()
+                  page.goto("http://127.0.0.1:10001/live", wait_until="domcontentloaded")
+                  assert page.locator("#owner-login-form").is_visible()
+                  assert not errors, f"Console/page errors on {label}: {errors}"
+                  ctx.close()
+              b.close()
+          print("Playwright responsive cloud UI verification passed.")
+          PY
+          kill $SERVER_PID || true
+      - name: Upload browser verification report
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: browser-frontend-verification
+          path: ci-reports/
+          retention-days: 14
+
+  java-selenium-testng:
+    name: 4. Java Selenium + TestNG & ExtentReports Build
+    runs-on: ubuntu-latest
+    needs: [secret-scan-and-security]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+          cache: maven
+      - name: Compile Java Reporting & Selenium/TestNG Dependencies
+        run: |
+          mvn -B -ntp -f backend/pom.xml compile dependency:copy-dependencies
+          test -f backend/target/classes/Report.class
+          ls backend/target/dependency/selenium-java-*.jar backend/target/dependency/testng-*.jar backend/target/dependency/extentreports-*.jar
+      - name: Compile Log4j2 AgentLog Worker
+        run: |
+          python3 install_logging.py
+          test -f data/tools/log4j/AgentLog.class
+
+  java-cucumber-bdd:
+    name: 5. Java Cucumber BDD Artifact Verification
+    runs-on: ubuntu-latest
+    needs: [secret-scan-and-security]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+          cache: maven
+      - name: Verify Cucumber BDD & Allure Dependencies
+        run: |
+          mvn -B -ntp -f backend/pom.xml compile dependency:copy-dependencies
+          ls backend/target/dependency/cucumber-java-*.jar backend/target/dependency/cucumber-testng-*.jar backend/target/dependency/allure-testng-*.jar
+
+  docker-build-and-smoke:
+    name: 6. Docker Image Build & Non-Root Cloud Smoke Test
+    runs-on: ubuntu-latest
+    needs: [secret-scan-and-security, java-selenium-testng, java-cucumber-bdd]
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build production Docker image
+        run: docker build -t aerotest-ops-cloud:ci .
+      - name: Verify non-root user & cloud container smoke test
+        run: |
+          mkdir -p ci-reports
+          IMG_USER="$(docker inspect --format='{{.Config.User}}' aerotest-ops-cloud:ci)"
+          echo "Container user: ${IMG_USER}"
+          test "${IMG_USER}" = "aerotest"
+          docker run -d --name aerotest-smoke -p 10000:10000 \
+            -e AEROTEST_RUNTIME_PROFILE=cloud \
+            -e AEROTEST_DEPLOYMENT_MODE=protected_cloud \
+            -e AEROTEST_COOKIE_SECURE=false \
+            -e AEROTEST_SESSION_SECRET="docker-smoke-session-secret-32-chars-ok" \
+            -e AEROTEST_OWNER_USERNAME=smoke_owner \
+            -e AEROTEST_OWNER_PASSWORD="SmokeOwnerPass!2026" \
+            -e AEROTEST_STORAGE_PERSISTENT=false \
+            aerotest-ops-cloud:ci
+          for i in $(seq 1 40); do
+            if curl -fsS http://127.0.0.1:10000/api/health >/dev/null; then break; fi
+            sleep 1
+          done
+          python3 -m pip install -q requests
+          python3 scripts/verify_deployment.py \
+            --url http://127.0.0.1:10000 \
+            --user smoke_owner \
+            --password "SmokeOwnerPass!2026" \
+            --out ci-reports/docker-smoke-report.json
+          docker logs aerotest-smoke > ci-reports/docker-smoke.log 2>&1 || true
+          docker rm -f aerotest-smoke || true
+      - name: Upload Docker smoke test evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: docker-smoke-evidence
+          path: ci-reports/
+          retention-days: 14

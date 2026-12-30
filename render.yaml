@@ -1,0 +1,73 @@
+# AEROTEST OPS — Render Blueprint (Staging Free Tier + Production Persistent-Disk Template)
+# All secrets use `sync: false` so Render prompts securely in its Dashboard without ever storing them in Git.
+
+services:
+  # 1. Free/Low-Cost Staging Service (Honest Ephemeral Storage — no paid disk required for initial validation)
+  - type: web
+    name: aerotest-ops-cloud-staging
+    runtime: docker
+    dockerfilePath: ./Dockerfile
+    plan: free
+    region: singapore
+    branch: main
+    healthCheckPath: /api/health
+    autoDeploy: false
+    envVars:
+      - key: AEROTEST_RUNTIME_PROFILE
+        value: cloud
+      - key: AEROTEST_DEPLOYMENT_MODE
+        value: protected_cloud
+      - key: AEROTEST_HOST
+        value: 0.0.0.0
+      - key: AEROTEST_COOKIE_SECURE
+        value: "true"
+      - key: AEROTEST_STORAGE_PERSISTENT
+        value: "false"
+      - key: AEROTEST_SQLITE_PATH
+        value: /tmp/aerotest-data/aerotest_ops.db
+      - key: AEROTEST_ARTIFACTS_DIR
+        value: /tmp/aerotest-data/artifacts
+      - key: AEROTEST_MAX_CONCURRENT_RUNS
+        value: "1"
+      - key: AEROTEST_EXECUTION_TIMEOUT_CAP
+        value: "240"
+      - key: AEROTEST_DEFAULT_TOKEN_BUDGET
+        value: "50000"
+      - key: AEROTEST_OWNER_USERNAME
+        value: owner
+      - key: OPENAI_MODEL_PRIMARY
+        value: gpt-4.1
+      - key: OPENAI_MODEL_FAST
+        value: gpt-4o-mini
+      - key: AEROTEST_COMPANION_APK_URL
+        value: https://github.com/lakshaygupta2004/AEROTEST-OPS-Cloud/releases/latest
+      # Host-managed secrets (configured manually in Render Dashboard — NEVER committed)
+      - key: AEROTEST_SESSION_SECRET
+        generateValue: true
+      - key: AEROTEST_OWNER_PASSWORD_HASH
+        sync: false
+      - key: AEROTEST_VAULT_KEY
+        sync: false
+      - key: OPENAI_API_KEY
+        sync: false
+      - key: JIRA_BASE_URL
+        sync: false
+      - key: JIRA_PROJECT
+        sync: false
+      - key: JIRA_EMAIL
+        sync: false
+      - key: JIRA_API_TOKEN
+        sync: false
+
+# Note for Production Persistent Storage (Paid Starter+ Plan — requires owner billing approval):
+# Upgrade `plan: starter` (or `standard` 2 GB RAM for concurrent Chromium + Java Selenium execution)
+# and attach a persistent disk mounted at `/var/data`:
+#   disk:
+#     name: aerotest-ops-data
+#     mountPath: /var/data
+#     sizeGB: 10
+# Then set:
+#   AEROTEST_STORAGE_PERSISTENT=true
+#   AEROTEST_SQLITE_PATH=/var/data/aerotest_ops.db
+#   AEROTEST_ARTIFACTS_DIR=/var/data/artifacts
+#   AEROTEST_MAX_CONCURRENT_RUNS=2

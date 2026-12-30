@@ -1,0 +1,154 @@
+import json
+import time
+from pathlib import Path
+import pytest
+from playwright.sync_api import sync_playwright, expect
+
+config = json.loads(Path("config.json").read_text(encoding="utf8"))
+tests = json.loads(Path("bindings.json").read_text(encoding="utf8"))["tests"]
+
+
+scope = json.loads(Path('owner-scope.json').read_text(encoding='utf8')) if config.get('scoped') else None
+documents = scoped_documents(config['url'],scope) if scope else []
+private = scope is not None and 'login' in scope
+
+
+class TargetPage:
+    def __init__(self, page, credential=None):
+        self.page = page
+        self.page.set_default_timeout(config["timeout"] * 1000)
+        self.relay = install_guard(page.context, config['url'], scope, credential)
+        self.page.on("response", lambda response: emit(network=response.status))
+        self.page.on("console", lambda msg: emit(console=msg.type))
+        self.page.on("requestfailed", lambda req: emit(network="blocked or failed"))
+
+    def perform(self, action):
+        if scope and self.page.url not in documents:
+            raise ScopeError()
+        element = self.page.locator(action["selector"])
+        if action["operation"] == "click":
+            element.click()
+        elif action["operation"] == "fill":
+            element.fill(action["value"])
+        elif action['operation'] == 'vault_login' and private:
+            self.relay.login_armed = True
+            try:
+                with self.page.expect_response(lambda response: response.url == self.relay.login and response.status == 204,timeout=config['timeout']*1000):
+                    element.click()
+                if not self.relay.session:
+                    raise ValueError('Login not confirmed')
+            finally:
+                self.relay.login_armed = False
+        elif action['operation'] == 'click_popup' and scope:
+            with self.page.expect_popup(timeout=config['timeout']*1000) as popup:
+                element.click()
+            self.page = popup.value
+        elif action['operation'] == 'click_dismiss' and scope:
+            dismissed = []
+            def dismiss(dialog):
+                dialog.dismiss()
+                dismissed.append(True)
+            self.page.once('dialog', dismiss)
+            element.click()
+            if not dismissed:
+                raise ValueError('Expected native dialog')
+        elif action['operation'] == 'frame_expect_text' and scope:
+            frame = element.element_handle().content_frame()
+            if frame is None:
+                raise ScopeError()
+            frame.wait_for_url(lambda url: url in documents,timeout=config['timeout']*1000)
+            expect(frame.locator('body')).to_have_text(action['value'],timeout=config['timeout']*1000)
+        elif action['operation'] == 'expect_text':
+            expect(element).to_have_text(action["value"], timeout=config["timeout"]*1000)
+        else:
+            raise ValueError('Unsupported action')
+
+    def sample(self, action, exc):
+        timed_out = type(exc).__name__ == 'TimeoutError'
+        if isinstance(exc, AssertionError):
+            timed_out = 'timeout' in str(exc).lower() or 'expected to have text' in str(exc).lower()
+        data = dict(timed_out=timed_out)
+        if private or scope and self.page.url not in documents:
+            return data
+        try:
+            node = self.page.locator(action['selector'])
+            data['count'] = node.count()
+            if data['count']==1 and action['operation'] in ('expect_text','frame_expect_text'):
+                if action['operation']=='frame_expect_text':
+                    frame=node.element_handle(timeout=500).content_frame()
+                    if not frame or frame.url not in documents:
+                        return data
+                    node=frame.locator('body')
+                text=node.evaluate("""e => e.matches("input,textarea,select,[contenteditable]") || e.querySelector("input,textarea,select,[contenteditable]") ? null : e.textContent""",timeout=500)
+                if text is not None:
+                    value=' '.join(text.split())
+                    if re.fullmatch(r'[A-Za-z0-9 .,!?()_-]{0,160}',value) and not re.search(r'(?i)password|passcode|secret|bearer|token|session|authorization|cookie|api.?key|[a-z0-9_-]{24,}|(?:[0-9][ -]?){10}',value):
+                        data['observed']=value
+        except Exception:
+            pass
+        return data
+
+    def capture(self, test, step, retry=None):
+        if private or scope and self.page.url not in documents:
+            return
+        name = f'{test}_{step}_{time.time_ns()}.png'
+        self.page.screenshot(path=name, mask=[self.page.locator("input,textarea,[contenteditable],iframe")],
+                             timeout=4000)
+        emit(frame=name, test=test, step=step, **(dict(failure_capture=True,retry=retry) if retry is not None else {}))
+
+
+def emit(**event):
+    print("\nAERO "+json.dumps(dict(at=time.time(), **event)), flush=True)
+
+
+@pytest.fixture(scope="module")
+def browser():
+    with sync_playwright() as pw:
+        import sys
+        authenticate = private and needs_vault(tests,config['selected'],config['browser'])
+        credential = sys.stdin.readline(1025).rstrip('\n') if authenticate else None
+        if authenticate and not re.fullmatch(r'[A-Za-z0-9._~-]{1,512}', credential or ''):
+            raise ValueError('Missing governed vault handoff')
+        instance = getattr(pw, config["browser"]).launch(headless=config["headless"],args=SCOPED_CHROMIUM_ARGS if scope else [])
+        yield instance, credential
+        instance.close()
+
+
+@pytest.mark.parametrize("case", [t for t in tests if t["id"] in config["selected"]], ids=lambda t:t["id"])
+def test_requirement(request,case):
+    ident = case["id"]
+    if case.get("only_browsers") and config["browser"] not in case["only_browsers"]:
+        emit(test=ident,status="skipped",reason="reviewed_browser_applicability",duration=0,retry=0)
+        pytest.skip("Outside reviewed browser applicability")
+    browser = request.getfixturevalue("browser")
+    for retry in range(config["retries"]+1):
+        start = time.monotonic()
+        instance, credential = browser
+        page = instance.new_page(viewport=config["viewport"],service_workers="block",accept_downloads=False)
+        obs=None if private else Observer(page,config["url"],lambda frame:print("\nSTUDIO "+json.dumps(frame),flush=True),scoped=documents)
+        target = TargetPage(page, credential)
+        step = 0
+        try:
+            page.goto(config["url"])
+            for step, action in enumerate(case["actions"],1):
+                emit(test=ident,step=step,operation=action["operation"],retry=retry)
+                if obs:
+                    obs.boundary(ident,step-1,target.capture if config["screenshots"]=="steps" else None)
+                target.perform(action)
+            if obs:
+                obs.boundary(ident,step,target.capture if config["screenshots"]=="steps" else None)
+            emit(test=ident,status="passed",duration=time.monotonic()-start,retry=retry)
+            return
+        except Exception as exc:
+            sample = target.sample(action,exc) if step else None
+            if config["screenshots"]!="off":
+                try:
+                    target.capture(ident,step,retry)
+                except Exception:
+                    pass
+            emit(test=ident,status="failed",final=retry == config["retries"],sample=sample,error=type(exc).__name__,step=step,
+                 duration=time.monotonic()-start,retry=retry)
+            if retry == config["retries"]:
+                pytest.fail(f"{ident} step {step} {type(exc).__name__}",pytrace=False)
+        finally:
+            page.context.close()

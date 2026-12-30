@@ -1,0 +1,16 @@
+{
+  "package_name": "com.aerotest.companion",
+  "version_name": "2.0.0",
+  "version_code": 2,
+  "min_sdk": 30,
+  "target_sdk": 34,
+  "filename": "aerotest-companion-signed.apk",
+  "size_bytes": 10501694,
+  "sha256": "9e74a16aa5c9cc32adb06ee74f4ec7dadb201cc327ed94e6fc23689e1bbd9dcf",
+  "signing_mode": "stable_testing_keystore_secret",
+  "signing_cert_sha256": "be0060b0782dbb03bf14c4030fd15a80b1fb9d92469ac3d6b04a2e6c123f8700",
+  "signing_cert_dn": "CN=AEROTEST Companion Testing, OU=QA Automation, O=AEROTEST OPS, C=IN",
+  "apksigner_verified": true,
+  "built_at_utc": "2026-12-28T15:41:23Z",
+  "builder": "github-actions"
+}

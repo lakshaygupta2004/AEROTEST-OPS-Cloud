@@ -1,0 +1,55 @@
+import sys
+from pathlib import Path
+import pytest
+from playwright.sync_api import sync_playwright
+
+config=json.loads(Path("config.json").read_bytes())
+policy=json.loads(Path("owner-scope.json").read_bytes())
+cases=json.loads(Path("bindings.json").read_bytes())["tests"]
+
+def emit(**data):
+    print("\nAERO "+json.dumps(dict(at=time.time(),**data)),flush=True)
+
+@pytest.fixture(scope="module")
+def controlled_browser():
+    credential=sys.stdin.readline(8193).rstrip('\n') if 'login' in policy else None
+    launch_args=list(SCOPED_CHROMIUM_ARGS)
+    if sys.platform != 'win32' and '--disable-dev-shm-usage' not in launch_args:
+        launch_args.append('--disable-dev-shm-usage')
+    with sync_playwright() as pw:
+        instance=pw.chromium.launch(headless=config['headless'],args=launch_args)
+        yield instance,credential
+        instance.close()
+
+@pytest.mark.parametrize("case",[c for c in cases if c['id'] in config['selected']],ids=lambda c:c['id'])
+def test_requirement(request,case):
+    key=case['id']
+    if case.get('only_browsers') and 'chromium' not in case['only_browsers']:
+        emit(test=key,status='skipped',duration=0,retry=0)
+        pytest.skip('Outside reviewed scope')
+    browser,credential=request.getfixturevalue('controlled_browser')
+    start=time.monotonic()
+    context=browser.new_context(service_workers='block',accept_downloads=False,viewport=config['viewport'])
+    relay=web_guard(context,config['url'],policy,credential)
+    page=context.new_page()
+    timeout=config['timeout']*1000
+    page.set_default_timeout(timeout)
+    step=0
+    try:
+        is_direct = policy.get('reference') == 'DIRECT-READ-ONLY'
+        page.goto(config['url'], wait_until='load' if is_direct else 'domcontentloaded', timeout=max(timeout, 120000) if is_direct else timeout)
+        for step,action in enumerate(case['actions'],1):
+            emit(test=key,step=step,operation=action['operation'],retry=0)
+            page=controlled_action(relay,page,action,timeout)
+        ensure(not relay.block)
+        emit(test=key,status='passed',duration=time.monotonic()-start,retry=0,requests=policy['limit']-relay.remaining)
+    except Exception as error:
+        sample=dict(timed_out=type(error).__name__ in ('TimeoutError','AssertionError'))
+        if step and not relay.block:
+            try:sample['count']=page.locator(policy['controls'][action['selector']][0]).count()
+            except Exception:pass
+        emit(test=key,step=step,status='failed',final=True,error=relay.block or type(error).__name__,
+             restriction=relay.block,sample=sample,retry=0,duration=time.monotonic()-start)
+        pytest.fail('Reviewed browser step failed',pytrace=False)
+    finally:
+        context.close()
