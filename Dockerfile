@@ -26,6 +26,7 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
     unzip \
     gnupg \
     fonts-liberation \
+    libatomic1 \
     libasound2 \
     libatk-bridge2.0-0 \
     libatk1.0-0 \
@@ -60,7 +61,7 @@ COPY requirements.txt /app/requirements.txt
 RUN pip install --no-cache-dir --upgrade pip \
     && pip install --no-cache-dir -r /app/requirements.txt \
     && mkdir -p /opt/playwright-browsers /opt/selenium /opt/aerotest-m2 \
-    && playwright install chromium \
+    && playwright install --with-deps chromium \
     && python -c "import os, shutil; from pathlib import Path; from selenium.webdriver.common.selenium_manager import SeleniumManager; res = SeleniumManager().binary_paths(['--browser','chrome','--cache-path','/opt/selenium','--avoid-stats']); os.symlink(res['driver_path'], '/usr/local/bin/chromedriver'); os.symlink(res['browser_path'], '/usr/local/bin/chrome-for-testing'); print('Selenium provisioned:', res)" \
     && chmod -R a+rX /opt/playwright-browsers /opt/selenium
 

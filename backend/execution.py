@@ -382,7 +382,7 @@ def report(r):
     a["reports"]={"log":"execution.log"}
     save(r,"report.started")
     for name,cmd,path in [
-        ("extent",["java","-cp",f"{classes}/classes;{classes}/dependency/*","Report","outcomes.tsv","extent.html",
+        ("extent",["java","-cp",f"{classes}/classes{os.pathsep}{classes}/dependency/*","Report","outcomes.tsv","extent.html",
                    str(round(a["started"]*1000)),str(round(a["ended"]*1000))],"extent.html"),
         ("allure",[ALLURE,"generate","allure-results","--single-file","--clean","-o","allure"],"allure/index.html")]:
         try:
