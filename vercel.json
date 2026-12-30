@@ -1,0 +1,21 @@
+{
+  "$schema": "https://openapi.vercel.sh/vercel.json",
+  "framework": null,
+  "installCommand": "echo No package installation required",
+  "buildCommand": "node scripts/build_vercel_frontend.mjs",
+  "outputDirectory": "dist-vercel",
+  "redirects": [
+    { "source": "/live", "destination": "https://aerotest-ops-cloud-staging-ouie.onrender.com/live", "permanent": false },
+    { "source": "/showcase", "destination": "https://aerotest-ops-cloud-staging-ouie.onrender.com/showcase", "permanent": false }
+  ],
+  "rewrites": [
+    { "source": "/api/health", "destination": "https://aerotest-ops-cloud-staging-ouie.onrender.com/api/health" }
+  ],
+  "headers": [
+    { "source": "/(.*)", "headers": [
+      { "key": "X-Content-Type-Options", "value": "nosniff" },
+      { "key": "X-Frame-Options", "value": "DENY" },
+      { "key": "Referrer-Policy", "value": "strict-origin-when-cross-origin" }
+    ] }
+  ]
+}
