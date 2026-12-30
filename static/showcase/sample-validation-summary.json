@@ -1,0 +1,22 @@
+{
+  "sample_type": "sanitized_public_reconciliation",
+  "application": "AEROTEST OPS",
+  "engine": "Python Playwright / Java Selenium TestNG / Java Cucumber BDD",
+  "independent_verification": "Verified",
+  "discrepancies": 0,
+  "checks": {
+    "Execution log": "match",
+    "Allure results": "match",
+    "ExtentReports results": "match",
+    "SQLite outcomes": "match",
+    "JUnit XML reconciliation": "match",
+    "Finalized evidence": "match"
+  },
+  "regression_baseline": {
+    "passed": 351,
+    "subtests_passed": 309,
+    "failed": 0,
+    "skipped": 0
+  },
+  "notice": "Sanitized public showcase artifact. No private runs, Jira credentials, or PII included."
+}

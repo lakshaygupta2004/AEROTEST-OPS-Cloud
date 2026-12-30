@@ -1,0 +1,40 @@
+package aerotest.bdd;
+
+import io.cucumber.core.cli.Main;
+import io.cucumber.java.en.Then;
+import io.cucumber.java.en.When;
+
+public final class ReviewedSteps {
+    private static final ThreadLocal<Run> ACTIVE = new ThreadLocal<>();
+    private static final class Run {
+        final String[] operations;
+        final Runnable[] actions;
+        int next;
+        Throwable failure;
+        Run(String[] operations, Runnable[] actions) { this.operations = operations; this.actions = actions; }
+    }
+    public static void execute(String feature, String[] operations, Runnable[] actions) {
+        Run run = new Run(operations, actions);
+        ACTIVE.set(run);
+        try {
+            byte code = Main.run(new String[]{"--glue", "aerotest.bdd", "--threads", "1", feature}, ReviewedSteps.class.getClassLoader());
+            if (run.failure instanceof RuntimeException e) throw e;
+            if (run.failure instanceof Error e) throw e;
+            if (code != 0 || run.next != actions.length) throw new IllegalStateException("Incomplete Cucumber scenario");
+        } finally { ACTIVE.remove(); }
+    }
+    private void apply(String operation, int number) {
+        Run run = ACTIVE.get();
+        if (run == null || number != run.next + 1 || number > run.actions.length || !operation.equals(run.operations[run.next]))
+            throw new IllegalStateException("Step is not in approved sequence");
+        try { run.actions[run.next++].run(); }
+        catch (RuntimeException | Error e) { run.failure = e; throw e; }
+    }
+    @When("I fill reviewed field {int}") public void fill(int n) { apply("fill", n); }
+    @When("I click reviewed control {int}") public void click(int n) { apply("click", n); }
+    @When("I open reviewed popup {int}") public void popup(int n) { apply("click_popup", n); }
+    @When("I use reviewed synthetic login {int}") public void login(int n) { apply("vault_login", n); }
+    @When("I dismiss reviewed dialog {int}") public void dismiss(int n) { apply("click_dismiss", n); }
+    @Then("reviewed frame matches assertion {int}") public void frame(int n) { apply("frame_expect_text", n); }
+    @Then("reviewed text matches assertion {int}") public void expect(int n) { apply("expect_text", n); }
+}

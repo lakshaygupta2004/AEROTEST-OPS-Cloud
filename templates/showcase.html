@@ -1,0 +1,129 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>AEROTEST OPS — Cloud Showcase, Architecture &amp; Verified Artifacts</title>
+  <link rel="icon" href="{{ url_for('static', filename='assets/branding/favicon.svg') }}" type="image/svg+xml" />
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/tokens.css') }}" />
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/themes.css') }}" />
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/base.css') }}" />
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/components.css') }}" />
+  <style>
+    body {
+      background: radial-gradient(circle at top left, rgba(14, 165, 233, 0.14), transparent 36%), var(--bg-canvas, #0b1120);
+      color: var(--text-primary, #f8fafc);
+      margin: 0;
+      padding: 0;
+    }
+    .sc-wrap { max-width: 1120px; margin: 0 auto; padding: 32px 20px 64px; }
+    .sc-nav { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 12px; margin-bottom: 28px; padding-bottom: 18px; border-bottom: 1px solid rgba(148,163,184,0.18); }
+    .sc-brand { display: flex; align-items: center; gap: 12px; text-decoration: none; color: inherit; }
+    .sc-brand img { width: 36px; height: 36px; }
+    .sc-hero { background: rgba(15, 23, 42, 0.85); border: 1px solid rgba(56, 189, 248, 0.28); border-radius: 18px; padding: 28px; margin-bottom: 24px; }
+    .sc-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 18px; margin-bottom: 24px; }
+    .sc-card { background: rgba(17, 24, 39, 0.9); border: 1px solid rgba(148, 163, 184, 0.2); border-radius: 14px; padding: 20px; }
+    .sc-card h2 { font-size: 16px; margin: 0 0 12px; color: #38bdf8; }
+    .sc-list { margin: 0; padding-left: 18px; color: #cbd5e1; font-size: 13.5px; line-height: 1.65; }
+    .sc-pill { display: inline-block; padding: 3px 10px; border-radius: 999px; font-size: 11.5px; font-weight: 700; background: rgba(20,184,166,0.15); color: #2dd4bf; border: 1px solid rgba(45,212,191,0.35); margin-right: 6px; }
+    .sc-code { font-family: ui-monospace, SFMono-Regular, Consolas, monospace; font-size: 12px; color: #94a3b8; word-break: break-all; }
+    .sc-btn-row { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 16px; }
+  </style>
+</head>
+<body>
+  <div class="sc-wrap">
+    <header class="sc-nav">
+      <a class="sc-brand" href="/">
+        <img src="{{ url_for('static', filename='assets/branding/logo-mark.svg') }}" alt="" />
+        <div>
+          <strong style="font-size:17px;">AEROTEST OPS</strong>
+          <div style="font-size:12px;color:#94a3b8;">GenAI Six-Agent TestOps Framework · by Lakshay Gupta</div>
+        </div>
+      </a>
+      <div style="display:flex;gap:10px;flex-wrap:wrap;">
+        <a class="btn btn-sm" href="/">Interactive Synthetic Demo</a>
+        <a class="btn btn-sm btn-primary" href="/live">{% if owner_authenticated %}Open Live Workspace{% else %}Owner Live Sign-In{% endif %}</a>
+      </div>
+    </header>
+
+    <section class="sc-hero">
+      <span class="sc-pill">Profile: {{ showcase.profile|upper }}</span>
+      <span class="sc-pill">Storage: {{ showcase.storage.mode }}</span>
+      <span class="sc-pill">Zero Node.js · Zero Bundler</span>
+      <h1 style="margin:12px 0 8px;font-size:28px;">{{ showcase.tagline }}</h1>
+      <p style="color:#cbd5e1;font-size:14.5px;line-height:1.6;max-width:820px;margin:0;">
+        Explore the public interactive synthetic demonstration, architecture overview, sanitized verification artifacts, and signed Android Companion metadata. All operational Live APIs, OpenAI inference budgets, Jira connections, Gmail SMTP, and browser runners are strictly isolated behind Owner Authentication.
+      </p>
+      <div class="sc-btn-row">
+        <a class="btn btn-primary" href="/">Launch Interactive Synthetic Demo</a>
+        <a class="btn" href="/live">{% if owner_authenticated %}Enter Protected Live Studio{% else %}Owner Sign-In (/live){% endif %}</a>
+        <a class="btn" href="{{ showcase.repository }}" target="_blank" rel="noopener">GitHub Repository</a>
+      </div>
+    </section>
+
+    <div class="sc-grid">
+      <article class="sc-card">
+        <h2>Architecture &amp; Runtime Stack</h2>
+        <ul class="sc-list">
+          <li><strong>Backend:</strong> {{ showcase.architecture.backend }}</li>
+          <li><strong>AI Orchestration:</strong> {{ showcase.architecture.ai }}</li>
+          <li><strong>Frontend:</strong> {{ showcase.architecture.frontend }}</li>
+          <li><strong>Engines:</strong> {{ showcase.architecture.engines | join(', ') }}</li>
+          <li><strong>Reporting:</strong> {{ showcase.architecture.reporting | join(', ') }}</li>
+        </ul>
+      </article>
+
+      <article class="sc-card">
+        <h2>Verified Engineering Baseline</h2>
+        <ul class="sc-list">
+          <li><strong>Regression:</strong> {{ showcase.verified_metrics.regression_tests }}</li>
+          <li><strong>Six Agents:</strong> {{ showcase.verified_metrics.agents_verified }}</li>
+          <li><strong>Automation Engines:</strong> {{ showcase.verified_metrics.engines_verified }}</li>
+          <li><strong>Live Read-Only Compatibility:</strong> {{ showcase.verified_metrics.production_read_only_sites | join(', ') }}</li>
+          <li><strong>Physical Android Notification:</strong> {{ showcase.verified_metrics.android_companion }}</li>
+        </ul>
+      </article>
+
+      <article class="sc-card">
+        <h2>Cloud Security Boundaries</h2>
+        <ul class="sc-list">
+          {% for rule in showcase.architecture.security %}
+          <li>{{ rule }}</li>
+          {% endfor %}
+          <li><strong>Storage Honesty:</strong> {{ showcase.storage.detail }}</li>
+        </ul>
+      </article>
+    </div>
+
+    <div class="sc-grid">
+      <article class="sc-card">
+        <h2>Sanitized Sample Reports &amp; Artifacts</h2>
+        <p style="font-size:13px;color:#94a3b8;margin-top:0;">Publicly downloadable, fully sanitized verification samples (zero credentials, zero private Jira data):</p>
+        <ul class="sc-list">
+          {% for rep in showcase.sanitized_reports %}
+          <li style="margin-bottom:8px;">
+            <a href="{{ rep.url }}" target="_blank" rel="noopener" style="color:#38bdf8;">{{ rep.label }}</a>
+            (<a href="{{ rep.url }}?download=1" style="color:#2dd4bf;">Download</a>)<br />
+            <span class="sc-code">SHA-256: {{ rep.sha256[:24] }}… · {{ rep.size_bytes }} bytes</span>
+          </li>
+          {% endfor %}
+        </ul>
+      </article>
+
+      <article class="sc-card">
+        <h2>Android Companion (Zero-Debugging APK)</h2>
+        <ul class="sc-list">
+          <li><strong>Package:</strong> <code>{{ showcase.companion.package_name }}</code> (v{{ showcase.companion.version_name }})</li>
+          <li><strong>SDK Support:</strong> Android {{ showcase.companion.min_sdk }}–{{ showcase.companion.target_sdk }} (Android 11+)</li>
+          <li><strong>Verified APK SHA-256:</strong> <span class="sc-code">{{ showcase.companion.sha256 }}</span></li>
+          <li><strong>Signing Cert SHA-256:</strong> <span class="sc-code">{{ showcase.companion.signing_cert_sha256 }}</span></li>
+          <li><strong>Cloud Boundary:</strong> {{ showcase.companion.note }}</li>
+        </ul>
+        <div class="sc-btn-row">
+          <a class="btn btn-sm btn-primary" href="{{ showcase.companion.release_url }}" target="_blank" rel="noopener">View Signed APK GitHub Release</a>
+        </div>
+      </article>
+    </div>
+  </div>
+</body>
+</html>

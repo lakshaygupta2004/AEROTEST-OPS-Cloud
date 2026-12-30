@@ -1,0 +1,30 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" fill="none">
+  <defs>
+    <linearGradient id="aero-prism-a" x1="8" y1="6" x2="56" y2="58" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#14B8A6"/>
+      <stop offset="52%" stop-color="#6366F1"/>
+      <stop offset="100%" stop-color="#F59E0B"/>
+    </linearGradient>
+    <linearGradient id="aero-prism-b" x1="32" y1="8" x2="32" y2="56" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#2DD4BF" stop-opacity="0.9"/>
+      <stop offset="100%" stop-color="#F59E0B" stop-opacity="0.7"/>
+    </linearGradient>
+  </defs>
+  <!-- Outer hexagonal lattice representing 6 coordinated agents -->
+  <polygon points="32,6 54,19 54,45 32,58 10,45 10,19" stroke="url(#aero-prism-a)" stroke-width="2.5" fill="rgba(20,184,166,0.06)"/>
+  <!-- Inner verification geometry -->
+  <polygon points="32,16 45,24 45,40 32,48 19,40 19,24" stroke="url(#aero-prism-b)" stroke-width="1.6" fill="none" opacity="0.85"/>
+  <!-- Tri-axis convergence struts -->
+  <line x1="32" y1="6" x2="32" y2="32" stroke="#14B8A6" stroke-width="1.5" opacity="0.75"/>
+  <line x1="54" y1="45" x2="32" y2="32" stroke="#F59E0B" stroke-width="1.5" opacity="0.75"/>
+  <line x1="10" y1="45" x2="32" y2="32" stroke="#6366F1" stroke-width="1.5" opacity="0.75"/>
+  <!-- Six agent vertices -->
+  <circle cx="32" cy="6" r="3" fill="#14B8A6"/>
+  <circle cx="54" cy="19" r="3" fill="#38BDF8"/>
+  <circle cx="54" cy="45" r="3" fill="#F59E0B"/>
+  <circle cx="32" cy="58" r="3" fill="#F59E0B"/>
+  <circle cx="10" cy="45" r="3" fill="#6366F1"/>
+  <circle cx="10" cy="19" r="3" fill="#14B8A6"/>
+  <!-- Core verified diamond -->
+  <polygon points="32,25 38,32 32,39 26,32" fill="#F8FAFC"/>
+</svg>

@@ -1,0 +1,58 @@
+name: Deploy to Render Staging & Verify Hosted App
+
+on:
+  workflow_run:
+    workflows: ["AEROTEST OPS CI — Security, Multi-Engine Regression & Docker Smoke"]
+    branches: [main]
+    types: [completed]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  deploy-staging:
+    name: Trigger Render Staging & Run Hosted Verification
+    runs-on: ubuntu-latest
+    if: ${{ github.event_name == 'workflow_dispatch' || github.event.workflow_run.conclusion == 'success' }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Trigger Render Staging Deploy Hook (if configured)
+        env:
+          HOOK_URL: ${{ secrets.RENDER_STAGING_DEPLOY_HOOK }}
+        run: |
+          if [ -z "$HOOK_URL" ]; then
+            echo "RENDER_STAGING_DEPLOY_HOOK secret is not configured yet. Configure it in GitHub Actions Secrets after connecting the Render Blueprint."
+            exit 0
+          fi
+          curl -fsSL -X POST "$HOOK_URL"
+          echo "Render staging deploy triggered. Waiting 60s for container rollout..."
+          sleep 60
+      - name: Verify Hosted Staging URL (if configured)
+        env:
+          STAGING_URL: ${{ vars.RENDER_STAGING_URL }}
+          OWNER_USER: ${{ vars.AEROTEST_OWNER_USERNAME }}
+          OWNER_PASS: ${{ secrets.RENDER_STAGING_OWNER_PASSWORD }}
+        run: |
+          if [ -z "$STAGING_URL" ]; then
+            echo "RENDER_STAGING_URL variable not set yet; skipping live HTTPS probe."
+            exit 0
+          fi
+          mkdir -p ci-reports
+          pip install -q requests
+          python scripts/verify_deployment.py \
+            --url "$STAGING_URL" \
+            --user "${OWNER_USER:-}" \
+            --password "${OWNER_PASS:-}" \
+            --out ci-reports/staging-verify.json
+      - name: Upload Staging Verification Artifact
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: staging-verification-report
+          path: ci-reports/
+          if-no-files-found: ignore
+          retention-days: 30

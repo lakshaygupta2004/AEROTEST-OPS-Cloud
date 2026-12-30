@@ -1,0 +1,67 @@
+name: Controlled Production Release & Rollback (Render)
+
+on:
+  workflow_dispatch:
+    inputs:
+      action:
+        description: "Release action"
+        required: true
+        default: "deploy"
+        type: choice
+        options:
+          - deploy
+          - rollback
+      target_ref:
+        description: "Verified Git SHA or release tag (for rollback, enter previous known-good tag)"
+        required: true
+        default: "main"
+        type: string
+
+permissions:
+  contents: read
+
+jobs:
+  controlled-production-release:
+    name: Controlled Production ${{ inputs.action }}
+    runs-on: ubuntu-latest
+    environment: production
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ inputs.target_ref }}
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Run pre-release secret scan on target ref
+        run: python scripts/secret_scan.py
+      - name: Execute Render Production Deploy Hook
+        env:
+          PROD_HOOK: ${{ secrets.RENDER_PROD_DEPLOY_HOOK }}
+        run: |
+          if [ -z "$PROD_HOOK" ]; then
+            echo "RENDER_PROD_DEPLOY_HOOK secret is not configured. Configure Production environment secrets before releasing."
+            exit 1
+          fi
+          curl -fsSL -X POST "$PROD_HOOK"
+          echo "Production ${{ inputs.action }} triggered for ref ${{ inputs.target_ref }}. Waiting 75s..."
+          sleep 75
+      - name: Post-release Production Verification
+        env:
+          PROD_URL: ${{ vars.RENDER_PROD_URL }}
+          OWNER_USER: ${{ vars.AEROTEST_OWNER_USERNAME }}
+          OWNER_PASS: ${{ secrets.RENDER_PROD_OWNER_PASSWORD }}
+        run: |
+          mkdir -p ci-reports
+          pip install -q requests
+          python scripts/verify_deployment.py \
+            --url "$PROD_URL" \
+            --user "${OWNER_USER:-}" \
+            --password "${OWNER_PASS:-}" \
+            --out ci-reports/production-verify.json
+      - name: Upload Production Verification Report
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: production-verification-report
+          path: ci-reports/
+          retention-days: 90

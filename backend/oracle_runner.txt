@@ -1,0 +1,14 @@
+﻿def assert_reviewed(page,css,spec,saved,timeout,allowed):
+    import time
+    end=time.monotonic()+timeout/1000
+    while True:
+        if page.url not in allowed:
+            raise AssertionError('Unapproved assertion document')
+        sample=page.evaluate(ORACLE_JS,[css,spec,saved])
+        if sample['ok']:
+            if spec['kind'] in ('minimum','maximum','capture'):
+                saved[spec['value']]=sample['capture']
+            return
+        if time.monotonic()>=end:
+            raise AssertionError('Reviewed '+spec['kind']+' failed, matches='+str(sample['count']))
+        page.wait_for_timeout(100)

@@ -1,0 +1,559 @@
+/* ==========================================================================
+   AEROTEST OPS — V3 Studio Stylesheet
+   Signature Execution Studio (Browser + DevTools + Terminal + Split Panes + Replay),
+   Fullscreen Orchestration Mode & Dockable/Resizable/Fullscreen AI Copilot
+   ========================================================================== */
+
+/* 1. Fullscreen Orchestration Mode */
+.orchestrator-fullscreen {
+  position: fixed !important;
+  inset: 14px;
+  z-index: var(--z-modal);
+  background: var(--bg-surface);
+  box-shadow: var(--shadow-lg) !important;
+  border-color: var(--accent-teal-border) !important;
+  display: flex;
+  flex-direction: column;
+}
+
+.orchestrator-fullscreen .orchestrator-stage {
+  flex: 1;
+  height: auto;
+  min-height: 0;
+}
+
+.orchestrator-fullscreen .orchestrator-viewport {
+  height: 100%;
+}
+
+/* 2. Agent 04 — Signature Resizable Execution Studio */
+.exec-studio-root {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  height: calc(100vh - 134px);
+  min-height: 540px;
+}
+
+.exec-studio-root.is-fullscreen-studio {
+  position: fixed;
+  inset: 0;
+  z-index: var(--z-modal);
+  background: var(--bg-canvas);
+  padding: 12px 16px;
+  height: 100vh;
+  min-height: 100vh;
+  overflow: hidden;
+}
+
+.exec-studio-grid {
+  display: flex;
+  flex-direction: column;
+  flex: 1;
+  min-height: 440px;
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-lg);
+  overflow: hidden;
+  background: var(--bg-surface);
+}
+
+.exec-top-row {
+  display: flex;
+  flex: 1;
+  min-height: 240px;
+  overflow: hidden;
+}
+
+.exec-queue-pane {
+  display: flex;
+  flex-direction: column;
+  min-width: 240px;
+  max-width: 55%;
+  background: var(--bg-subtle);
+  overflow: hidden;
+}
+
+.exec-queue-pane.is-collapsed {
+  width: 38px !important;
+  min-width: 38px;
+  align-items: center;
+  padding-top: 8px;
+}
+
+.exec-browser-pane {
+  flex: 1;
+  min-width: 340px;
+  display: flex;
+  flex-direction: column;
+  background: var(--bg-code);
+  overflow: hidden;
+}
+
+.exec-browser-pane.is-fullscreen,
+.exec-terminal-pane.is-fullscreen {
+  position: fixed !important;
+  inset: 12px;
+  z-index: var(--z-modal);
+  border: 1px solid var(--accent-teal-border);
+  border-radius: var(--radius-lg);
+  box-shadow: var(--shadow-lg);
+  height: auto !important;
+  max-height: none !important;
+}
+
+.exec-terminal-pane {
+  display: flex;
+  flex-direction: column;
+  min-height: 150px;
+  max-height: 62vh;
+  background: var(--bg-code);
+  overflow: hidden;
+}
+
+.exec-terminal-pane.is-collapsed {
+  height: 36px !important;
+  min-height: 36px;
+}
+
+/* Interactive Drag Splitters */
+.splitter-v {
+  width: 6px;
+  cursor: col-resize;
+  background: var(--border-hairline);
+  flex-shrink: 0;
+  position: relative;
+  transition: background var(--dur-fast);
+}
+
+.splitter-v:hover,
+.splitter-v.is-dragging {
+  background: var(--accent-teal);
+}
+
+.splitter-h {
+  height: 6px;
+  cursor: row-resize;
+  background: var(--border-hairline);
+  flex-shrink: 0;
+  position: relative;
+  transition: background var(--dur-fast);
+}
+
+.splitter-h:hover,
+.splitter-h.is-dragging {
+  background: var(--accent-teal);
+}
+
+/* 3. Integrated Live Browser Chrome & Canvas Stage */
+.browser-tabs-bar {
+  display: flex;
+  align-items: center;
+  gap: 3px;
+  padding: 5px 8px 0;
+  background: var(--bg-subtle);
+  border-bottom: 1px solid var(--border-hairline);
+  overflow-x: auto;
+}
+
+.browser-tab {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  padding: 5px 10px;
+  border-radius: 7px 7px 0 0;
+  font-size: 11.5px;
+  color: var(--text-secondary);
+  background: transparent;
+  border: 1px solid transparent;
+  border-bottom: none;
+  max-width: 210px;
+  white-space: nowrap;
+}
+
+.browser-tab.is-active {
+  background: var(--bg-surface);
+  color: var(--text-primary);
+  border-color: var(--border-hairline);
+  font-weight: 600;
+}
+
+.browser-toolbar {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 6px 10px;
+  background: var(--bg-surface);
+  border-bottom: 1px solid var(--border-hairline);
+  flex-wrap: wrap;
+}
+
+.browser-url-form {
+  flex: 1;
+  min-width: 190px;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 0 10px;
+  height: 29px;
+  border-radius: var(--radius-pill);
+  background: var(--bg-code);
+  border: 1px solid var(--border-subtle);
+}
+
+.browser-url-form:focus-within {
+  border-color: var(--accent-teal);
+}
+
+.browser-url-input {
+  flex: 1;
+  background: transparent;
+  border: none;
+  outline: none;
+  font-family: var(--font-mono);
+  font-size: 11.5px;
+  color: var(--text-primary);
+  min-width: 0;
+}
+
+.browser-loading-bar {
+  height: 2px;
+  background: var(--accent-teal);
+  transition: width 220ms ease-out;
+}
+
+.browser-body-split {
+  flex: 1;
+  display: flex;
+  min-height: 0;
+  overflow: hidden;
+}
+
+.browser-canvas-stage {
+  flex: 1;
+  min-width: 0;
+  overflow: auto;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: flex-start;
+  padding: 12px;
+  background-color: var(--bg-canvas);
+  background-image: radial-gradient(var(--grid-dot) 1px, transparent 1px);
+  background-size: 20px 20px;
+  position: relative;
+}
+
+.browser-frame-shell {
+  border-radius: 10px;
+  border: 1px solid var(--border-strong);
+  background: var(--bg-surface);
+  box-shadow: var(--shadow-md);
+  overflow: hidden;
+  transition: width var(--dur-base) var(--ease-out-expo), transform var(--dur-fast);
+  transform-origin: top center;
+  max-width: 100%;
+}
+
+.browser-frame-canvas {
+  display: block;
+  width: 100%;
+  height: auto;
+  cursor: default;
+}
+
+.browser-frame-canvas.is-interactive {
+  cursor: crosshair;
+}
+
+/* Browser DevTools Drawer inside Browser Pane */
+.devtools-pane {
+  width: 310px;
+  min-width: 260px;
+  max-width: 44%;
+  border-left: 1px solid var(--border-hairline);
+  background: var(--bg-surface);
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+
+.dom-tree-node {
+  width: 100%;
+  text-align: left;
+  padding: 5px 8px;
+  border-radius: 5px;
+  font-family: var(--font-mono);
+  font-size: 11px;
+  color: var(--text-secondary);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+}
+
+.dom-tree-node:hover {
+  background: var(--bg-hover);
+  color: var(--text-primary);
+}
+
+.dom-tree-node.is-selected {
+  background: var(--accent-teal-soft);
+  color: var(--accent-teal);
+  font-weight: 600;
+}
+
+/* 4. Integrated Terminal Emulator & ANSI Palette */
+.terminal-header-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 5px 10px;
+  background: var(--bg-subtle);
+  border-bottom: 1px solid var(--border-hairline);
+  flex-wrap: wrap;
+}
+
+.terminal-workspace-tabs {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+
+.terminal-workspace-tabs::-webkit-scrollbar {
+  display: none;
+}
+
+.term-wtab {
+  padding: 4px 9px;
+  border-radius: 6px;
+  font-size: 11px;
+  font-weight: 600;
+  color: var(--text-secondary);
+  white-space: nowrap;
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+}
+
+.term-wtab:hover {
+  background: var(--bg-hover);
+  color: var(--text-primary);
+}
+
+.term-wtab.is-active {
+  background: var(--bg-elevated);
+  color: var(--accent-teal);
+  box-shadow: inset 0 0 0 1px var(--border-subtle);
+}
+
+.terminal-viewport {
+  flex: 1;
+  overflow-y: auto;
+  padding: 8px 12px;
+  font-family: var(--font-mono);
+  font-size: 12px;
+  line-height: 1.55;
+  background: var(--bg-code);
+  color: var(--text-primary);
+  user-select: text;
+}
+
+.terminal-line {
+  display: flex;
+  gap: 8px;
+  padding: 1px 0;
+  white-space: pre-wrap;
+  word-break: break-word;
+}
+
+.terminal-line-ts {
+  color: var(--text-muted);
+  font-size: 10.5px;
+  flex-shrink: 0;
+  user-select: none;
+}
+
+.terminal-input-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 12px;
+  border-top: 1px solid var(--border-hairline);
+  background: var(--bg-subtle);
+  font-family: var(--font-mono);
+  font-size: 12px;
+}
+
+.terminal-cmd-input {
+  flex: 1;
+  background: transparent;
+  border: none;
+  outline: none;
+  color: var(--text-primary);
+  font-family: var(--font-mono);
+  font-size: 12px;
+}
+
+/* ANSI Color Classes */
+.ansi-31 { color: var(--accent-rose); font-weight: 600; }
+.ansi-32 { color: var(--accent-emerald); font-weight: 600; }
+.ansi-33 { color: var(--accent-amber); }
+.ansi-34 { color: var(--accent-indigo); }
+.ansi-36 { color: var(--accent-teal); }
+.ansi-90 { color: var(--text-muted); }
+
+/* 5. Synchronized Execution Replay Strip */
+.replay-bar {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 7px 12px;
+  background: var(--bg-surface);
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-md);
+  flex-wrap: wrap;
+}
+
+.replay-scrubber {
+  flex: 1;
+  min-width: 150px;
+  accent-color: var(--accent-teal);
+  cursor: pointer;
+}
+
+/* 6. Dockable / Resizable / Fullscreen AEROTEST AI Copilot */
+.copilot-dock-host {
+  display: flex;
+  flex-shrink: 0;
+  height: 100%;
+  background: var(--bg-surface);
+  border-left: 1px solid var(--border-subtle);
+  z-index: var(--z-sidebar);
+  position: relative;
+}
+
+.copilot-resize-edge {
+  width: 6px;
+  cursor: col-resize;
+  background: transparent;
+  position: absolute;
+  left: -3px;
+  top: 0;
+  bottom: 0;
+  z-index: 4;
+}
+
+.copilot-resize-edge:hover {
+  background: var(--accent-teal);
+}
+
+.copilot-shell {
+  display: flex;
+  flex-direction: column;
+  width: 100%;
+  height: 100%;
+  background: var(--bg-surface);
+  overflow: hidden;
+}
+
+.copilot-fullscreen {
+  position: fixed !important;
+  inset: 14px;
+  z-index: var(--z-modal);
+  width: auto !important;
+  height: auto !important;
+  max-height: none !important;
+  border: 1px solid var(--accent-teal-border);
+  border-radius: var(--radius-xl);
+  box-shadow: var(--shadow-lg);
+}
+
+.copilot-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 2px 7px;
+  border-radius: var(--radius-pill);
+  font-size: 10px;
+  font-weight: 600;
+  border: 1px solid var(--border-subtle);
+  background: var(--bg-elevated);
+  color: var(--text-secondary);
+  cursor: pointer;
+}
+
+.copilot-chip.is-on {
+  background: var(--accent-indigo-soft);
+  color: var(--accent-indigo);
+  border-color: var(--accent-indigo-border);
+}
+
+.copilot-action-bar {
+  display: flex;
+  gap: 6px;
+  flex-wrap: wrap;
+  margin-top: 8px;
+  padding-top: 7px;
+  border-top: 1px solid var(--border-hairline);
+}
+
+/* Markdown Tables inside Copilot Messages */
+.chat-md table {
+  width: 100%;
+  border-collapse: collapse;
+  margin: 8px 0;
+  font-size: 11px;
+}
+
+.chat-md th,
+.chat-md td {
+  padding: 5px 8px;
+  border: 1px solid var(--border-subtle);
+  text-align: left;
+}
+
+.chat-md th {
+  background: var(--bg-subtle);
+  font-weight: 700;
+}
+
+@media (max-height: 820px) {
+  .exec-studio-root {
+    height: calc(100vh - 116px);
+    min-height: 480px;
+  }
+  .browser-canvas-stage {
+    padding: 8px;
+  }
+  .devtools-pane {
+    width: 270px;
+    min-width: 235px;
+  }
+}
+
+@media (max-width: 1120px) {
+  .exec-top-row {
+    flex-direction: column;
+  }
+  .exec-queue-pane {
+    width: 100% !important;
+    max-width: 100%;
+    max-height: 220px;
+  }
+  .splitter-v {
+    display: none;
+  }
+  .devtools-pane {
+    width: 100%;
+    max-width: 100%;
+    border-left: none;
+    border-top: 1px solid var(--border-hairline);
+    max-height: 220px;
+  }
+  .browser-body-split {
+    flex-direction: column;
+  }
+}

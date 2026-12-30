@@ -1,0 +1,87 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="dark" data-mode="advanced" data-motion="full">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="description" content="AEROTEST OPS — Autonomous Six-Agent GenAI TestOps & Quality Engineering Studio by Lakshay Gupta" />
+  <title>AEROTEST OPS — Agentic Quality Engineering Studio</title>
+  <link rel="icon" href="{{ url_for('static', filename='assets/branding/favicon.svg') }}" type="image/svg+xml" />
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/tokens.css') }}" />
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/themes.css') }}" />
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/base.css') }}" />
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/layout.css') }}" />
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/components.css') }}" />
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/animations.css') }}" />
+  {% if live %}
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/live.css') }}" />
+  {% else %}
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/features.css') }}" />
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/studio.css') }}" />
+  {% endif %}
+</head>
+<body data-cloud="{{ 'true' if cloud_mode else 'false' }}">
+  <a href="#workspace-main" class="skip-link">Skip to main workspace</a>
+
+  <!-- First-Impression 3D Launch Gate Overlay -->
+  <section id="launch-gate" class="launch-gate" aria-label="AEROTEST OPS Welcome Experience" hidden></section>
+
+  <!-- Main Application Shell -->
+  <div id="app-shell" class="app-shell" hidden>
+    <!-- Top Global Telemetry & Command Header -->
+    <header id="topbar" class="topbar" role="banner"></header>
+
+    <div class="app-body">
+      <!-- Precision Collapsible Sidebar -->
+      <aside id="sidebar" class="sidebar" aria-label="Primary Navigation"></aside>
+
+      <!-- Main Workspace Viewport -->
+      <div class="workspace-frame">
+        <!-- Contextual Breadcrumb & Mode Notice Strip -->
+        <div id="context-strip" class="context-strip" role="region" aria-label="Workflow Context"></div>
+
+        <!-- Prompt Validator Bar (Strictly active during Agent 01 only) -->
+        <div id="prompt-validator-host" class="prompt-validator-host" aria-live="polite"></div>
+
+        <!-- Active View Container -->
+        <main id="workspace-main" class="workspace-main" tabindex="-1"></main>
+      </div>
+
+      <!-- Dockable Right-Side AEROTEST AI Copilot Sidebar (CortexIDE-style coexistence) -->
+      <aside id="copilot-dock-host" class="copilot-dock-host" aria-label="Docked AEROTEST AI Copilot" hidden></aside>
+    </div>
+  </div>
+
+  <!-- Executive Presentation Mode Overlay -->
+  <section id="presentation-overlay" class="presentation-overlay" aria-label="Executive Presentation Mode" hidden></section>
+
+  <!-- Floating Intelligence Docks (AI Repair + Floating/Fullscreen Copilot Launchers) -->
+  <div id="floating-docks" class="floating-docks" aria-label="Intelligent Assistants"></div>
+
+  <!-- Global Modals, Drawers, Command Palette & Toasts -->
+  <div id="command-palette-root" class="overlay-root" hidden></div>
+  <div id="notification-drawer-root" class="drawer-root" hidden></div>
+  <div id="timer-popover-root" class="popover-root" hidden></div>
+  <div id="modal-root" class="overlay-root" hidden></div>
+  <div id="toast-root" class="toast-root" role="status" aria-live="polite"></div>
+
+  {% if live %}
+  <dialog id="new-run-dialog" aria-labelledby="new-run-heading">
+    <form id="new-run-form">
+      <h2 id="new-run-heading">New run</h2>
+      <label for="new-run-name">Run name</label>
+      <input id="new-run-name" required pattern=".*\S.*" title="Enter a non-blank run name" autocomplete="off" autofocus />
+      <span id="new-run-error" role="alert"></span>
+      <div class="row">
+        <button type="button" class="btn btn-sm" id="new-run-cancel">Cancel</button>
+        <button type="submit" class="btn btn-sm btn-primary" id="new-run-submit">Create run</button>
+      </div>
+    </form>
+  </dialog>
+  {% endif %}
+
+  <!-- Screen Reader Live Announcer -->
+  <div id="sr-announcer" class="sr-only" aria-live="assertive" aria-atomic="true"></div>
+
+  <script type="module" src="{{ url_for('static', filename=('js/live.js' if live else 'js/app.js')) }}"></script>
+</body>
+</html>
