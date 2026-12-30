@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <color name="aero_bg_light">#F4F7FB</color>
+    <color name="aero_surface_light">#FFFFFF</color>
+    <color name="aero_text_light">#0F172A</color>
+    <color name="aero_muted_light">#475569</color>
+
+    <color name="aero_bg_dark">#0B1220</color>
+    <color name="aero_surface_dark">#131E33</color>
+    <color name="aero_text_dark">#F1F5F9</color>
+    <color name="aero_muted_dark">#94A3B8</color>
+
+    <color name="aero_teal">#14B8A6</color>
+    <color name="aero_teal_dark">#0D9488</color>
+    <color name="aero_emerald">#10B981</color>
+    <color name="aero_amber">#F59E0B</color>
+    <color name="aero_rose">#F43F5E</color>
+</resources>

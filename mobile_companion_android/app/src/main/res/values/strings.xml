@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">AEROTEST Companion</string>
+    <string name="listener_label">AEROTEST Synthetic Notification Observer</string>
+    <string name="subtitle">Zero-Debugging Synthetic Notification Verifier</string>
+    <string name="welcome_note">Observes ONLY designated AEROTEST-* notifications during an active test session. Never reads OTPs, personal messages, or unrelated emails. Requires zero USB or Wireless Debugging.</string>
+</resources>

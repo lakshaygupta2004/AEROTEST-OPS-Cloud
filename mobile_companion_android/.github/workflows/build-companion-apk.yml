@@ -1,0 +1,185 @@
+name: Build Signed AEROTEST Companion APK
+
+on:
+  workflow_dispatch:
+    inputs:
+      build_label:
+        description: "Optional testing build label (e.g. moto-g60-acceptance)"
+        required: false
+        default: "testing"
+  push:
+    branches: [ main ]
+
+permissions:
+  contents: read
+
+jobs:
+  build-apk:
+    name: Build, Test, Lint & Sign Android Companion APK (Android 11+ / SDK 30-34)
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout sanitized standalone Android Companion repository
+        uses: actions/checkout@v4
+
+      - name: Provision JDK 17 (AGP 8.5.2 + Gradle 8.7 compatible)
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+
+      - name: Provision Android SDK (Platform 34 + Build Tools 34.0.0)
+        uses: android-actions/setup-android@v3
+        with:
+          packages: "platforms;android-34 build-tools;34.0.0"
+
+      - name: Setup Gradle wrapper caching
+        uses: gradle/actions/setup-gradle@v4
+
+      - name: Make Gradle wrapper executable
+        run: chmod +x ./gradlew
+
+      - name: Run Kotlin unit tests
+        run: ./gradlew testDebugUnitTest --stacktrace
+
+      - name: Run Android Lint
+        run: ./gradlew lintDebug lintRelease --stacktrace
+
+      - name: Compile Release APK
+        run: ./gradlew assembleRelease --stacktrace
+
+      - name: Zipalign and sign installable APK
+        id: sign
+        env:
+          KEYSTORE_B64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          STORE_PASS: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          KEY_PASS: ${{ secrets.ANDROID_KEY_PASSWORD }}
+        run: |
+          set -euo pipefail
+          BUILD_TOOLS="${ANDROID_HOME}/build-tools/34.0.0"
+          OUT_DIR="${GITHUB_WORKSPACE}/dist"
+          mkdir -p "${OUT_DIR}"
+
+          RAW_APK="$(find app/build/outputs/apk/release -maxdepth 1 -name '*.apk' | head -n 1)"
+          if [ -z "${RAW_APK}" ] || [ ! -f "${RAW_APK}" ]; then
+            echo "Release APK not found under app/build/outputs/apk/release" >&2
+            exit 1
+          fi
+
+          ALIGNED_APK="${RUNNER_TEMP}/aerotest-companion-aligned.apk"
+          SIGNED_APK="${OUT_DIR}/aerotest-companion-signed.apk"
+          "${BUILD_TOOLS}/zipalign" -f -p 4 "${RAW_APK}" "${ALIGNED_APK}"
+
+          if [ -n "${KEYSTORE_B64:-}" ] && [ -n "${STORE_PASS:-}" ] && [ -n "${KEY_ALIAS:-}" ]; then
+            echo "Signing with configured repository release keystore secret."
+            KS_FILE="${RUNNER_TEMP}/release.jks"
+            printf '%s' "${KEYSTORE_B64}" | base64 --decode > "${KS_FILE}"
+            export KEY_PASS="${KEY_PASS:-$STORE_PASS}"
+            "${BUILD_TOOLS}/apksigner" sign \
+              --ks "${KS_FILE}" \
+              --ks-key-alias "${KEY_ALIAS}" \
+              --ks-pass "env:STORE_PASS" \
+              --key-pass "env:KEY_PASS" \
+              --out "${SIGNED_APK}" \
+              "${ALIGNED_APK}"
+            rm -f "${KS_FILE}"
+            SIGNING_MODE="stable_testing_keystore_secret"
+          else
+            echo "Signing with ephemeral CI testing keystore (no secrets persisted)."
+            KS_FILE="${RUNNER_TEMP}/ephemeral-testing.jks"
+            EPHEMERAL_PASS="$(openssl rand -hex 24)"
+            export EPHEMERAL_PASS
+            keytool -genkeypair -v \
+              -keystore "${KS_FILE}" \
+              -storepass "${EPHEMERAL_PASS}" \
+              -keypass "${EPHEMERAL_PASS}" \
+              -alias "aerotest-testing" \
+              -keyalg RSA \
+              -keysize 2048 \
+              -validity 365 \
+              -dname "CN=AEROTEST Companion Testing, OU=QA, O=AEROTEST OPS, C=IN" >/dev/null 2>&1
+            "${BUILD_TOOLS}/apksigner" sign \
+              --ks "${KS_FILE}" \
+              --ks-key-alias "aerotest-testing" \
+              --ks-pass "env:EPHEMERAL_PASS" \
+              --key-pass "env:EPHEMERAL_PASS" \
+              --out "${SIGNED_APK}" \
+              "${ALIGNED_APK}"
+            rm -f "${KS_FILE}"
+            unset EPHEMERAL_PASS
+            SIGNING_MODE="ephemeral_ci_testing_keystore"
+          fi
+
+          echo "signing_mode=${SIGNING_MODE}" >> "${GITHUB_OUTPUT}"
+
+      - name: Verify APK signature, permissions, metadata, and SHA-256
+        env:
+          SIGNING_MODE: ${{ steps.sign.outputs.signing_mode }}
+        run: |
+          set -euo pipefail
+          BUILD_TOOLS="${ANDROID_HOME}/build-tools/34.0.0"
+          SIGNED_APK="${GITHUB_WORKSPACE}/dist/aerotest-companion-signed.apk"
+
+          echo "=== apksigner verify ==="
+          VERIFY_OUT="$("${BUILD_TOOLS}/apksigner" verify --verbose --print-certs "${SIGNED_APK}")"
+          echo "${VERIFY_OUT}"
+          printf '%s\n' "${VERIFY_OUT}" > "${GITHUB_WORKSPACE}/dist/apksigner-verify.txt"
+
+          echo "=== aapt2 dump badging ==="
+          BADGING="$("${BUILD_TOOLS}/aapt2" dump badging "${SIGNED_APK}")"
+          printf '%s\n' "${BADGING}" > "${GITHUB_WORKSPACE}/dist/aapt2-badging.txt"
+          echo "${BADGING}" | head -n 25
+
+          echo "${BADGING}" | grep -q "package: name='com.aerotest.companion'"
+          echo "${BADGING}" | grep -q "sdkVersion:'30'"
+          echo "${BADGING}" | grep -q "targetSdkVersion:'34'"
+          if echo "${BADGING}" | grep -qE "ACCESSIBILITY|READ_SMS|READ_CONTACTS"; then
+            echo "ERROR: Prohibited permission found in APK manifest!" >&2
+            exit 1
+          fi
+
+          CERT_SHA256="$(echo "${VERIFY_OUT}" | sed -n 's/.*Signer #1 certificate SHA-256 digest: //p' | head -n 1)"
+          CERT_DN="$(echo "${VERIFY_OUT}" | sed -n 's/.*Signer #1 certificate DN: //p' | head -n 1)"
+          SHA256="$(sha256sum "${SIGNED_APK}" | awk '{print $1}')"
+          SIZE_BYTES="$(stat -c%s "${SIGNED_APK}")"
+          VER_NAME="$(echo "${BADGING}" | sed -n "s/.*versionName='\([^']*\)'.*/\1/p" | head -n 1)"
+          VER_CODE="$(echo "${BADGING}" | sed -n "s/.*versionCode='\([^']*\)'.*/\1/p" | head -n 1)"
+          BUILD_TIME="$(date -u +"%Y-%m-%dT%H:%M:%SZ")"
+
+          printf '%s  aerotest-companion-signed.apk\n' "${SHA256}" > "${GITHUB_WORKSPACE}/dist/aerotest-companion-signed.apk.sha256"
+
+          cat > "${GITHUB_WORKSPACE}/dist/aerotest-companion-build-meta.json" <<EOF
+          {
+            "package_name": "com.aerotest.companion",
+            "version_name": "${VER_NAME}",
+            "version_code": ${VER_CODE:-2},
+            "min_sdk": 30,
+            "target_sdk": 34,
+            "filename": "aerotest-companion-signed.apk",
+            "size_bytes": ${SIZE_BYTES},
+            "sha256": "${SHA256}",
+            "signing_mode": "${SIGNING_MODE}",
+            "signing_cert_sha256": "${CERT_SHA256}",
+            "signing_cert_dn": "${CERT_DN}",
+            "apksigner_verified": true,
+            "built_at_utc": "${BUILD_TIME}",
+            "builder": "github-actions"
+          }
+          EOF
+
+          cat "${GITHUB_WORKSPACE}/dist/aerotest-companion-build-meta.json"
+
+      - name: Upload signed APK, checksum, metadata, and test/lint reports
+        uses: actions/upload-artifact@v4
+        with:
+          name: aerotest-companion-signed-apk
+          retention-days: 30
+          path: |
+            dist/aerotest-companion-signed.apk
+            dist/aerotest-companion-signed.apk.sha256
+            dist/aerotest-companion-build-meta.json
+            dist/apksigner-verify.txt
+            dist/aapt2-badging.txt
+            app/build/reports/tests/testDebugUnitTest/
+            app/build/reports/lint-results-*.html

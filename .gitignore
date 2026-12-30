@@ -1,0 +1,44 @@
+# Secrets & Environment
+.env
+.env.*
+!.env.example
+!.env.cloud.example
+*.dpapi
+*.keystore
+*.jks
+*.pem
+*.key
+*.p12
+
+# Local Databases, Runtime Data & Artifacts
+data/
+artifacts/
+verification/
+release/
+AUTONOMOUS_TEST_EVIDENCE/
+*.db
+*.db-wal
+*.db-shm
+*.sqlite
+*.sqlite3
+*.log
+*.log.gz
+
+# Python / Java / Android Build Caches
+.venv/
+__pycache__/
+*.pyc
+*.pyo
+.pytest_cache/
+backend/target/
+mobile_companion_android/.gradle/
+mobile_companion_android/build/
+mobile_companion_android/app/build/
+mobile_companion_android/local.properties
+*.apk
+
+# OS / Editor
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/
