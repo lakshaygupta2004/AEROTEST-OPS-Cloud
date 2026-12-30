@@ -1,4 +1,18 @@
-# AEROTEST OPS | Final Windows release
+# AEROTEST OPS Cloud
+
+The cloud deployment configuration is maintained on the `main` branch. AEROTEST OPS provides a six-agent TestOps workflow with a public simulated demo and a protected Flask Live workspace.
+
+## Cloud staging
+
+- **Frontend:** Vercel static demo built from the original HTML, CSS and ES modules by `scripts/build_vercel_frontend.mjs` (`vercel.json`).
+- **Backend:** [Render staging](https://aerotest-ops-cloud-staging-ouie.onrender.com), deployed from the Dockerfile and Render blueprint. [Protected Live workspace](https://aerotest-ops-cloud-staging-ouie.onrender.com/live).
+- **Security:** No provider credentials are stored in Git or Vercel. Owner sign-in and external integrations require Render-side secret configuration. Live execution remains on the Render origin; the public demo uses simulated data.
+- **Storage:** Free Render staging is ephemeral, can sleep, and is not production persistence.
+- [Cloud architecture](CLOUD_ARCHITECTURE.md) · [Cloud configuration](CLOUD_CONFIGURATION.md) · [GitHub Actions](GITHUB_ACTIONS_GUIDE.md) · [Deployment report](DEPLOYMENT_REPORT.md)
+
+---
+
+## AEROTEST OPS | Final Windows release
 
 The root MASTER_PRD.md supplies Copilot project context. Integration Center lists 16 scoped checks. Use the current sidecar manifest for this release. For the current full run and focused corrections, use the [final verification record](verification/final28.json). Earlier receipts are historical. [Enterprise provisioning checklist](ENTERPRISE_PROVISIONING.md)
 
