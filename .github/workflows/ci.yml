@@ -54,7 +54,7 @@ jobs:
           pip install -r requirements.txt
           playwright install --with-deps chromium
           python install_logging.py
-          mvn -B -ntp -f backend/pom.xml compile dependency:copy-dependencies -DoutputDirectory=backend/target/dependency
+          mvn -B -ntp -f backend/pom.xml compile dependency:copy-dependencies
           curl -fsSL "https://repo.maven.apache.org/maven2/io/qameta/allure/allure-commandline/2.32.0/allure-commandline-2.32.0.zip" -o /tmp/allure.zip
           unzip -q /tmp/allure.zip -d data/tools
           chmod +x data/tools/allure-2.32.0/bin/allure
@@ -65,7 +65,7 @@ jobs:
           AEROTEST_ALLURE_BIN: ${{ github.workspace }}/data/tools/allure-2.32.0/bin/allure
         run: |
           mkdir -p ci-reports
-          pytest -q --junitxml=ci-reports/python-regression.xml \
+          python -m pytest -q --junitxml=ci-reports/python-regression.xml \
             tests/test_cloud_deployment.py \
             tests/test_direct_url_workflow.py \
             tests/test_agent03_and_real_sites.py \
@@ -163,7 +163,7 @@ jobs:
           cache: maven
       - name: Compile Java Reporting & Selenium/TestNG Dependencies
         run: |
-          mvn -B -ntp -f backend/pom.xml compile dependency:copy-dependencies -DoutputDirectory=backend/target/dependency
+          mvn -B -ntp -f backend/pom.xml compile dependency:copy-dependencies
           test -f backend/target/classes/Report.class
           ls backend/target/dependency/selenium-java-*.jar backend/target/dependency/testng-*.jar backend/target/dependency/extentreports-*.jar
       - name: Compile Log4j2 AgentLog Worker
@@ -184,7 +184,7 @@ jobs:
           cache: maven
       - name: Verify Cucumber BDD & Allure Dependencies
         run: |
-          mvn -B -ntp -f backend/pom.xml compile dependency:copy-dependencies -DoutputDirectory=backend/target/dependency
+          mvn -B -ntp -f backend/pom.xml compile dependency:copy-dependencies
           ls backend/target/dependency/cucumber-java-*.jar backend/target/dependency/cucumber-testng-*.jar backend/target/dependency/allure-testng-*.jar
 
   docker-build-and-smoke:

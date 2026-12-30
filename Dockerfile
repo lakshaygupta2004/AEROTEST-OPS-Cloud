@@ -67,7 +67,7 @@ RUN pip install --no-cache-dir --upgrade pip \
 # 4. Copy application source & prebuild Java reporting/logging adapters
 COPY . /app
 RUN python /app/install_logging.py \
-    && mvn -B -ntp -f /app/backend/pom.xml -Dmaven.repo.local=/opt/aerotest-m2 compile dependency:copy-dependencies -DoutputDirectory=/app/backend/target/dependency \
+    && mvn -B -ntp -f /app/backend/pom.xml -Dmaven.repo.local=/opt/aerotest-m2 compile dependency:copy-dependencies \
     && chmod +x /app/scripts/start_cloud.sh
 
 # 5. Non-root runtime user & writable data/artifact mounts
